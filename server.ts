@@ -26,13 +26,13 @@ export function createTrackSenseApp(dbPath = 'tracksense.db') {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
-  // In-memory session registry (tokens verified server-side via Authorization: Bearer)
+  // Session registry backed by SQLite + memory cache (tokens verified server-side via Authorization: Bearer)
   const sessions = new Map<string, UserSession>();
-  // Pre-register demo quick-start role profiles on login, never static leaked secrets
   function issueSession(name: string, role: UserRole, assignedStation: string): UserSession {
     const token = crypto.randomBytes(24).toString('hex');
     const session: UserSession = { token, name, role, assignedStation };
     sessions.set(token, session);
+    store.saveSession(token, JSON.stringify(session));
     return session;
   }
 
@@ -40,7 +40,17 @@ export function createTrackSenseApp(dbPath = 'tracksense.db') {
     const auth = req.headers.authorization;
     if (!auth || !auth.startsWith('Bearer ')) return null;
     const token = auth.slice(7).trim();
-    return sessions.get(token) ?? null;
+    const cached = sessions.get(token);
+    if (cached) return cached;
+    const raw = store.getSession(token);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as UserSession;
+      sessions.set(token, parsed);
+      return parsed;
+    } catch {
+      return null;
+    }
   }
 
   function requireAuth(req: Request, res: Response, next: NextFunction): void {
@@ -163,7 +173,9 @@ export function createTrackSenseApp(dbPath = 'tracksense.db') {
   app.post('/api/auth/logout', (req, res) => {
     const auth = req.headers.authorization;
     if (auth?.startsWith('Bearer ')) {
-      sessions.delete(auth.slice(7).trim());
+      const token = auth.slice(7).trim();
+      sessions.delete(token);
+      store.deleteSession(token);
     }
     res.json({ ok: true });
   });

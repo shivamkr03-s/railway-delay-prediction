@@ -96,6 +96,10 @@ export class SqliteRailwayStore implements RailwayDataAdapter {
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS sessions (
+        token TEXT PRIMARY KEY,
+        data TEXT NOT NULL
+      );
     `);
   }
 
@@ -362,6 +366,23 @@ export class SqliteRailwayStore implements RailwayDataAdapter {
       .get() as { data: string } | undefined;
     if (row) return JSON.parse(row.data) as ModelRun;
     return getDelayModelRun();
+  }
+
+  public saveSession(token: string, dataJson: string): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO sessions (token, data) VALUES (?, ?)')
+      .run(token, dataJson);
+  }
+
+  public getSession(token: string): string | null {
+    const row = this.db
+      .prepare('SELECT data FROM sessions WHERE token = ?')
+      .get(token) as { data: string } | undefined;
+    return row?.data ?? null;
+  }
+
+  public deleteSession(token: string): void {
+    this.db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
   }
 
   public saveModelRun(run: ModelRun): void {
