@@ -18,7 +18,7 @@ const STATIONS = [
 export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
   const [role, setRole] = useState<UserRole>('Station Master');
   const [station, setStation] = useState('HJP');
-  const [name, setName] = useState('R. S. Yadav');
+  const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

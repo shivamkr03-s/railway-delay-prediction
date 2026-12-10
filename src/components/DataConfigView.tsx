@@ -22,7 +22,7 @@ export const DataConfigView: React.FC<DataConfigViewProps> = ({
   userRole,
   onSaved,
 }) => {
-  const [csvText, setCsvText] = useState(SAMPLE_CSV);
+  const [csvText, setCsvText] = useState('');
   const [editPlatforms, setEditPlatforms] = useState<PlatformLine[]>(platforms);
   const [editBlocks, setEditBlocks] = useState<BlockSection[]>(blockSections);
   const [message, setMessage] = useState<string | null>(null);
@@ -106,6 +106,8 @@ export const DataConfigView: React.FC<DataConfigViewProps> = ({
             rows={6}
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
+            placeholder={SAMPLE_CSV}
+            required
             className="w-full p-3 text-xs font-mono rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
           />
           <button

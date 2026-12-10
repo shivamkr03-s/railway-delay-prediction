@@ -10,19 +10,27 @@ interface WhatIfSimulatorProps {
 
 export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({ stationCode }) => {
   const [selectedStation, setSelectedStation] = useState(stationCode);
-  const [delayTrain, setDelayTrain] = useState('13019');
-  const [extraDelayMin, setExtraDelayMin] = useState(15);
+  const [delayTrain, setDelayTrain] = useState('');
+  const [extraDelayMin, setExtraDelayMin] = useState('');
   const [enableDelay, setEnableDelay] = useState(true);
   const [enableBlock, setEnableBlock] = useState(false);
   const [blockPlatform, setBlockPlatform] = useState('PF-2');
   const [enableFogTsr, setEnableFogTsr] = useState(true);
-  const [fogSpeed, setFogSpeed] = useState(55);
+  const [fogSpeed, setFogSpeed] = useState('');
   const [result, setResult] = useState<WhatIfResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const runSimulation = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (enableDelay && (!delayTrain.trim() || !extraDelayMin.trim())) {
+      setError('Enter a train number and delay minutes, or uncheck Inject Train Delay.');
+      return;
+    }
+    if (enableFogTsr && !fogSpeed.trim()) {
+      setError('Enter a fog TSR speed limit (km/h), or uncheck Apply Dense Fog TSR.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -30,9 +38,13 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({ stationCode })
         method: 'POST',
         body: JSON.stringify({
           stationCode: selectedStation,
-          injectDelay: enableDelay ? { trainNumber: delayTrain, extraDelayMin } : null,
+          injectDelay: enableDelay
+            ? { trainNumber: delayTrain.trim(), extraDelayMin: Number(extraDelayMin) }
+            : null,
           blockPlatform: enableBlock ? { platformCode: blockPlatform, startMin: 380, endMin: 460 } : null,
-          applyFogTsr: enableFogTsr ? { speedLimitKmph: fogSpeed, startMin: 360, endMin: 480 } : null,
+          applyFogTsr: enableFogTsr
+            ? { speedLimitKmph: Number(fogSpeed), startMin: 360, endMin: 480 }
+            : null,
         }),
       });
       setResult(res);
@@ -111,16 +123,17 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({ stationCode })
                 value={delayTrain}
                 onChange={(e) => setDelayTrain(e.target.value)}
                 disabled={!enableDelay}
-                placeholder="Train #"
+                placeholder="e.g. 13019"
                 className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-slate-300 dark:border-slate-700"
               />
               <input
                 type="number"
                 value={extraDelayMin}
-                onChange={(e) => setExtraDelayMin(Number(e.target.value))}
+                onChange={(e) => setExtraDelayMin(e.target.value)}
                 disabled={!enableDelay}
                 min={1}
                 max={120}
+                placeholder="min (e.g. 15)"
                 className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-slate-300 dark:border-slate-700"
               />
             </div>
@@ -160,10 +173,11 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({ stationCode })
             <input
               type="number"
               value={fogSpeed}
-              onChange={(e) => setFogSpeed(Number(e.target.value))}
+              onChange={(e) => setFogSpeed(e.target.value)}
               disabled={!enableFogTsr}
               min={30}
               max={100}
+              placeholder="e.g. 55"
               className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-slate-300 dark:border-slate-700"
             />
           </div>

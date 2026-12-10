@@ -14,8 +14,8 @@ export const VacantSlotFinder: React.FC<VacantSlotFinderProps> = ({
 }) => {
   const [selectedStation, setSelectedStation] = useState(stationCode);
   const [trainCategory, setTrainCategory] = useState<TrainCategory>('Mail_Express');
-  const [rakeLengthMeters, setRakeLengthMeters] = useState(540);
-  const [requiredDwellMin, setRequiredDwellMin] = useState(5);
+  const [rakeLengthMeters, setRakeLengthMeters] = useState('');
+  const [requiredDwellMin, setRequiredDwellMin] = useState('');
   const [direction, setDirection] = useState<'UP' | 'DN'>('UP');
   const [slots, setSlots] = useState<VacantSlot[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -23,6 +23,16 @@ export const VacantSlotFinder: React.FC<VacantSlotFinderProps> = ({
 
   const handleFind = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsedRake = Number(rakeLengthMeters);
+    const parsedDwell = Number(requiredDwellMin);
+    if (!rakeLengthMeters.trim() || Number.isNaN(parsedRake) || parsedRake < 150) {
+      setError('Please enter a valid rake length in meters (150–750).');
+      return;
+    }
+    if (!requiredDwellMin.trim() || Number.isNaN(parsedDwell) || parsedDwell < 0) {
+      setError('Please enter required dwell time in minutes (0–60).');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -31,8 +41,8 @@ export const VacantSlotFinder: React.FC<VacantSlotFinderProps> = ({
         body: JSON.stringify({
           stationCode: selectedStation,
           trainCategory,
-          rakeLengthMeters,
-          requiredDwellMin,
+          rakeLengthMeters: parsedRake,
+          requiredDwellMin: parsedDwell,
           direction,
           windowStartMin: 360,
           windowEndMin: 720,
@@ -105,8 +115,10 @@ export const VacantSlotFinder: React.FC<VacantSlotFinderProps> = ({
             type="number"
             min={150}
             max={750}
+            required
             value={rakeLengthMeters}
-            onChange={(e) => setRakeLengthMeters(Number(e.target.value))}
+            onChange={(e) => setRakeLengthMeters(e.target.value)}
+            placeholder="e.g. 540"
             className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
           />
         </div>
@@ -120,8 +132,10 @@ export const VacantSlotFinder: React.FC<VacantSlotFinderProps> = ({
             type="number"
             min={0}
             max={60}
+            required
             value={requiredDwellMin}
-            onChange={(e) => setRequiredDwellMin(Number(e.target.value))}
+            onChange={(e) => setRequiredDwellMin(e.target.value)}
+            placeholder="e.g. 5"
             className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
           />
         </div>
