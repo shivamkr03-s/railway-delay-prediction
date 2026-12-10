@@ -1,0 +1,8 @@
+.playwright-cli
+.aistudio
+tracksense.db
+tracksense_py.db
+dist
+node_modules
+__pycache__
+*.pyc

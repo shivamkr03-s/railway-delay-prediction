@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { createServer as createViteServer } from 'vite';
 import { WebSocket, WebSocketServer } from 'ws';
 import { SqliteRailwayStore } from './src/db/database';
 import { evaluateTrainHardConstraints } from './src/engine/constraints';
@@ -902,6 +901,10 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = (await import(
+      /* @vite-ignore */ vitePkg
+    )) as typeof import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,

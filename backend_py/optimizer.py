@@ -1,6 +1,13 @@
 from dataclasses import dataclass
-from typing import List, Optional
-from ortools.sat.python import cp_model
+from typing import List
+
+try:
+    from ortools.sat.python import cp_model
+
+    HAS_ORTOOLS = True
+except ImportError:
+    cp_model = None
+    HAS_ORTOOLS = False
 
 
 @dataclass
@@ -29,13 +36,31 @@ def solve_station_cpsat(
     horizon_min: int = 1440,
 ):
     """
-    OR-Tools CP-SAT formulation for conflict-free station platforming and departure scheduling.
+    OR-Tools CP-SAT formulation for conflict-free station platforming and departure scheduling,
+    with a deterministic greedy constraint fallback when ortools is omitted in slim serverless builds.
     Hard constraints enforced:
       1. Platform length >= rake length
       2. Minimum dwell time
-      3. Non-overlapping intervals per platform/line (AddNoOverlap)
+      3. Non-overlapping intervals per platform/line
       4. Minimum headway between departures
     """
+    if not HAS_ORTOOLS:
+        sorted_trains = sorted(trains, key=lambda t: (-t.priority_weight, t.pred_arr_min))
+        platform_free_at = {p.code: 0 for p in platforms}
+        assignments = []
+        objective = 0.0
+        for t in sorted_trains:
+            compatible = [p for p in platforms if p.length_meters >= t.rake_length_meters]
+            if not compatible:
+                return {"status": "INFEASIBLE", "assignments": []}
+            best_p = min(compatible, key=lambda p: max(t.pred_arr_min, platform_free_at[p.code]))
+            arr = max(t.pred_arr_min, platform_free_at[best_p.code])
+            dep = max(arr + t.min_dwell_min, t.sched_dep_min)
+            platform_free_at[best_p.code] = dep + headway_min
+            objective += max(0, dep - t.sched_dep_min) * t.priority_weight
+            assignments.append({"train_number": t.train_number, "departure_min": dep})
+        return {"status": "FEASIBLE", "objective": objective, "assignments": assignments}
+
     model = cp_model.CpModel()
     dep_vars = {}
     interval_per_platform = {p.code: [] for p in platforms}

@@ -36,12 +36,12 @@ docker compose up
 
 ### Option 3: Python Backend Separately
 ```bash
-pip install -r backend_py/requirements.txt
+pip install -r backend_py/requirements-ml.txt
 uvicorn backend_py.main:app --reload --port 8000
 ```
 
 ### Option 4: Vercel Multi-Service Local Dev & Deployment
-`vercel.json` configures two services in a single Vercel project: `app` (Vite SPA + `/api/*` serverless Express handler) and internal `backend_py` (FastAPI), connected via the `BACKEND_PY_URL` service binding.
+`vercel.json` configures two services in a single Vercel project: `app` (Vite SPA + `/api/*` serverless Express handler) and internal `backend_py` (FastAPI), connected via the `BACKEND_PY_URL` service binding. (`backend_py/requirements.txt` uses a slim NumPy runtime to stay well below Vercel's 500 MB function limit, while `requirements-ml.txt` includes full PyTorch/LightGBM/OR-Tools for Docker/local setups.)
 ```bash
 vercel dev
 ```
