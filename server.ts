@@ -3,15 +3,15 @@ import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
-import { SqliteRailwayStore } from './src/db/database';
-import { evaluateTrainHardConstraints } from './src/engine/constraints';
+import { SqliteRailwayStore } from './src/db/database.ts';
+import { evaluateTrainHardConstraints } from './src/engine/constraints.ts';
 import {
   computePlanMetrics,
   findVacantSlots,
   formatMinutesIST,
   optimizeStationSchedule,
   runWhatIfComparison,
-} from './src/engine/optimizer';
+} from './src/engine/optimizer.ts';
 import type {
   BlockSection,
   PlatformLine,
@@ -19,17 +19,36 @@ import type {
   TrainScheduleView,
   UserRole,
   UserSession,
-} from './src/types/railway';
+} from './src/types/railway.ts';
 
 export function createTrackSenseApp(dbPath = 'tracksense.db') {
   const store = new SqliteRailwayStore(dbPath);
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
-  // Session registry backed by SQLite + memory cache (tokens verified server-side via Authorization: Bearer)
+  // Session registry backed by SQLite + memory cache + HMAC fallback across serverless instances
+  const sessionSigningKey =
+    process.env.SESSION_SECRET ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL ||
+    crypto.randomBytes(24).toString('hex');
   const sessions = new Map<string, UserSession>();
+  const revokedTokens = new Set<string>();
+
+  function signPayload(payloadB64: string): string {
+    return crypto.createHmac('sha256', sessionSigningKey).update(payloadB64).digest('base64url');
+  }
+
   function issueSession(name: string, role: UserRole, assignedStation: string): UserSession {
-    const token = crypto.randomBytes(24).toString('hex');
+    const payload = {
+      name,
+      role,
+      assignedStation,
+      nonce: crypto.randomBytes(12).toString('hex'),
+      iat: Date.now(),
+    };
+    const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const token = `${payloadB64}.${signPayload(payloadB64)}`;
     const session: UserSession = { token, name, role, assignedStation };
     sessions.set(token, session);
     store.saveSession(token, JSON.stringify(session));
@@ -40,14 +59,45 @@ export function createTrackSenseApp(dbPath = 'tracksense.db') {
     const auth = req.headers.authorization;
     if (!auth || !auth.startsWith('Bearer ')) return null;
     const token = auth.slice(7).trim();
+    if (!token || revokedTokens.has(token)) return null;
     const cached = sessions.get(token);
     if (cached) return cached;
     const raw = store.getSession(token);
-    if (!raw) return null;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as UserSession;
+        sessions.set(token, parsed);
+        return parsed;
+      } catch {
+        return null;
+      }
+    }
+    const dotIdx = token.indexOf('.');
+    if (dotIdx <= 0) return null;
+    const payloadB64 = token.slice(0, dotIdx);
+    const sig = token.slice(dotIdx + 1);
+    const expected = signPayload(payloadB64);
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expected);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
     try {
-      const parsed = JSON.parse(raw) as UserSession;
-      sessions.set(token, parsed);
-      return parsed;
+      const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+        name?: string;
+        role?: UserRole;
+        assignedStation?: string;
+      };
+      if (!payload.name || !payload.role || !payload.assignedStation) return null;
+      const recovered: UserSession = {
+        token,
+        name: payload.name,
+        role: payload.role,
+        assignedStation: payload.assignedStation,
+      };
+      sessions.set(token, recovered);
+      store.saveSession(token, JSON.stringify(recovered));
+      return recovered;
     } catch {
       return null;
     }
@@ -175,6 +225,7 @@ export function createTrackSenseApp(dbPath = 'tracksense.db') {
     if (auth?.startsWith('Bearer ')) {
       const token = auth.slice(7).trim();
       sessions.delete(token);
+      revokedTokens.add(token);
       store.deleteSession(token);
     }
     res.json({ ok: true });

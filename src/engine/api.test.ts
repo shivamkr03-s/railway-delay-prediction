@@ -180,28 +180,30 @@ test('API: Reads BACKEND_PY_URL service binding at runtime for health & model be
   }
 });
 
-test('API: Vercel api/index.ts handler restores rewritten __path and serves /api/auth/login', async () => {
+test('API: Vercel backend_node/index.mjs Express entrypoint serves /api/auth/login and /api/auth/me', async () => {
   process.env.TRACKSENSE_DB_PATH = ':memory:';
-  const { default: handler } = await import('../../api/index');
-  const srv = http.createServer((req, res) => handler(req, res));
+  const { default: app } = await import('../../backend_node/index.mjs');
+  const srv = http.createServer(app);
   await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
   const addr = srv.address() as { port: number };
   const base = `http://127.0.0.1:${addr.port}`;
   try {
-    const loginRes = await fetch(`${base}/api/index?__path=/api/auth/login`, {
+    const loginRes = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'Station Master', assignedStation: 'HJP', name: 'Shivam' }),
+      body: JSON.stringify({ role: 'Station Master', assignedStation: 'HJP', name: 'jjj' }),
     });
     assert.equal(loginRes.status, 200);
     const session = await loginRes.json();
-    assert.equal(session.name, 'Shivam');
+    assert.equal(session.name, 'jjj');
     assert.ok(session.token);
 
-    const meRes = await fetch(`${base}/api/index?__path=/api/auth/me`, {
+    const meRes = await fetch(`${base}/api/auth/me`, {
       headers: { Authorization: `Bearer ${session.token}` },
     });
     assert.equal(meRes.status, 200);
+    const me = await meRes.json();
+    assert.equal(me.name, 'jjj');
   } finally {
     delete process.env.TRACKSENSE_DB_PATH;
     await new Promise<void>((resolve) => srv.close(() => resolve()));

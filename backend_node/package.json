@@ -1,0 +1,19 @@
+{
+  "name": "tracksense-backend-api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

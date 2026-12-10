@@ -5,7 +5,7 @@ import type {
   Station,
   Train,
   TrainScheduleView,
-} from '../types/railway';
+} from '../types/railway.ts';
 
 export const DIVISION_NOTE =
   'Representative Sonpur Division (ECR) layout — verify against current division list';

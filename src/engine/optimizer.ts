@@ -9,14 +9,14 @@ import type {
   TrainScheduleView,
   VacantSlot,
   WhatIfResult,
-} from '../types/railway';
+} from '../types/railway.ts';
 import {
   type CandidateMove,
   countScheduleViolations,
   evaluateTrainHardConstraints,
   getEffectiveMaxSpeedKmph,
   type SafetyEvaluationContext,
-} from './constraints';
+} from './constraints.ts';
 
 export function formatMinutesIST(min: number): string {
   const m = ((Math.round(min) % 1440) + 1440) % 1440;

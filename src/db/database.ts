@@ -5,9 +5,9 @@ import {
   SEED_RESTRICTIONS,
   SEED_STATIONS,
   createSeedSchedules,
-} from '../data/seedData';
-import { getDelayModelRun, predictTrainDelay, retrainDelayModel } from '../engine/delayModel';
-import { findVacantSlots, optimizeStationSchedule } from '../engine/optimizer';
+} from '../data/seedData.ts';
+import { getDelayModelRun, predictTrainDelay, retrainDelayModel } from '../engine/delayModel.ts';
+import { findVacantSlots, optimizeStationSchedule } from '../engine/optimizer.ts';
 import type {
   AlertItem,
   AuditLogEntry,
@@ -20,7 +20,7 @@ import type {
   Restriction,
   Station,
   TrainScheduleView,
-} from '../types/railway';
+} from '../types/railway.ts';
 
 /**
  * Clean adapter interface so real CRIS / COA / NTES railway feeds

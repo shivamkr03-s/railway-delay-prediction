@@ -1,4 +1,4 @@
-import type { ModelFeatureImportance, ModelRun, ModelSamplePoint, TrainCategory } from '../types/railway';
+import type { ModelFeatureImportance, ModelRun, ModelSamplePoint, TrainCategory } from '../types/railway.ts';
 
 export interface DelayFeatureInput {
   trainNumber: string;

@@ -5,7 +5,7 @@ import type {
   SafetyCheckItem,
   Station,
   TrainScheduleView,
-} from '../types/railway';
+} from '../types/railway.ts';
 
 export interface CandidateMove {
   trainNumber: string;

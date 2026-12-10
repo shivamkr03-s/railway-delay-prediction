@@ -4,28 +4,19 @@
     "app": {
       "root": ".",
       "framework": "vite",
-      "outputDirectory": "dist",
-      "functions": {
-        "api/index.ts": {
-          "maxDuration": 30
-        }
-      },
+      "outputDirectory": "dist"
+    },
+    "backend_api": {
+      "root": "backend_node",
+      "framework": "express",
+      "entrypoint": "index.mjs",
+      "buildCommand": "npm run build",
       "bindings": [
         {
           "type": "service",
           "service": "backend_py",
           "format": "url",
           "env": "BACKEND_PY_URL"
-        }
-      ],
-      "rewrites": [
-        {
-          "source": "/api/(.*)",
-          "destination": "/api/index?__path=/api/$1"
-        },
-        {
-          "source": "/((?!api/).*)",
-          "destination": "/index.html"
         }
       ]
     },
@@ -36,6 +27,12 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "backend_api"
+      }
+    },
     {
       "source": "/(.*)",
       "destination": {
