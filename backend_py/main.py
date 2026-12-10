@@ -1,7 +1,12 @@
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from .models import get_session_factory
-from .delay_model import train_and_compare_models
+
+try:
+    from .models import get_session_factory
+    from .delay_model import train_and_compare_models
+except ImportError:
+    from models import get_session_factory
+    from delay_model import train_and_compare_models
 
 app = FastAPI(title="TrackSense – Sonpur Division API", version="1.0.0")
 app.add_middleware(

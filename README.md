@@ -40,6 +40,12 @@ pip install -r backend_py/requirements.txt
 uvicorn backend_py.main:app --reload --port 8000
 ```
 
+### Option 4: Vercel Multi-Service Local Dev & Deployment
+`vercel.json` configures two services in a single Vercel project: `app` (Vite SPA + `/api/*` serverless Express handler) and internal `backend_py` (FastAPI), connected via the `BACKEND_PY_URL` service binding.
+```bash
+vercel dev
+```
+
 ## Running Automated Tests
 ```bash
 npx --yes tsx --test src/engine/railway.test.ts src/engine/api.test.ts

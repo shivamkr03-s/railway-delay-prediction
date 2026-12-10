@@ -1,0 +1,37 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "vite",
+      "outputDirectory": "dist",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "backend_py",
+          "format": "url",
+          "env": "BACKEND_PY_URL"
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "/((?!api/).*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "backend_py": {
+      "root": "backend_py",
+      "framework": "fastapi",
+      "entrypoint": "main:app"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    }
+  ]
+}

@@ -94,9 +94,52 @@ export function createTrackSenseApp(dbPath = 'tracksense.db') {
     }
   }
 
+  async function fetchPythonModelBenchmark(): Promise<{
+    gru_mae: number;
+    lightgbm_mae: number;
+  } | null> {
+    const baseUrl = process.env.BACKEND_PY_URL?.trim();
+    if (!baseUrl) return null;
+    try {
+      const targetUrl = new URL('/api/model/benchmark', baseUrl);
+      const response = await fetch(targetUrl, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!response.ok) return null;
+      const data = (await response.json()) as { gru_mae?: number; lightgbm_mae?: number };
+      if (typeof data.gru_mae === 'number' && typeof data.lightgbm_mae === 'number') {
+        return { gru_mae: data.gru_mae, lightgbm_mae: data.lightgbm_mae };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
   // Health
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, activeScenario: store.activeScenario });
+  app.get('/api/health', async (req, res) => {
+    const backendPyUrl = process.env.BACKEND_PY_URL?.trim();
+    let pythonHealth: unknown = null;
+    if (req.query.deep === '1' && backendPyUrl) {
+      try {
+        const pyRes = await fetch(new URL('/api/health', backendPyUrl), {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (pyRes.ok) {
+          pythonHealth = await pyRes.json();
+        }
+      } catch {
+        pythonHealth = { ok: false };
+      }
+    }
+    res.json({
+      ok: true,
+      activeScenario: store.activeScenario,
+      pythonServiceBound: Boolean(backendPyUrl),
+      ...(pythonHealth ? { pythonHealth } : {}),
+    });
   });
 
   // Auth
@@ -576,9 +619,20 @@ export function createTrackSenseApp(dbPath = 'tracksense.db') {
     res.json(store.getLatestModelRun());
   });
 
-  app.post('/api/model/retrain', requireAuth, requireOperatorRole(), (req, res) => {
+  app.post('/api/model/retrain', requireAuth, requireOperatorRole(), async (req, res) => {
     const user = (req as Request & { user: UserSession }).user;
-    const run = store.triggerModelRetrain();
+    let run = store.triggerModelRetrain();
+    const pyMetrics = await fetchPythonModelBenchmark();
+    if (pyMetrics) {
+      run = {
+        ...run,
+        modelName: 'GRU-TS Neural (PyTorch via backend_py)',
+        baselineName: 'LightGBM Regressor (backend_py)',
+        dlMaeMinutes: pyMetrics.gru_mae,
+        gbdtMaeMinutes: pyMetrics.lightgbm_mae,
+      };
+      store.saveModelRun(run);
+    }
     store.appendAuditLog({
       id: `AUD-MODEL-${Date.now()}`,
       timestamp: new Date().toISOString(),
@@ -588,7 +642,9 @@ export function createTrackSenseApp(dbPath = 'tracksense.db') {
       actionType: 'MODEL_RETRAIN',
       targetId: run.id,
       summary: `Retrained ${run.modelName} on ${run.datasetSize} synthetic observations (MAE ${run.dlMaeMinutes}m)`,
-      reason: 'Operator requested model refresh from Model Performance console',
+      reason: pyMetrics
+        ? 'Operator requested model refresh via bound Python FastAPI ML service'
+        : 'Operator requested model refresh from Model Performance console',
     });
     res.json(run);
   });
@@ -823,7 +879,10 @@ export function createTrackSenseApp(dbPath = 'tracksense.db') {
 }
 
 async function startServer() {
-  const { app, wsClients } = createTrackSenseApp('tracksense.db');
+  const dbPath =
+    process.env.TRACKSENSE_DB_PATH ||
+    (process.env.VERCEL ? '/tmp/tracksense.db' : 'tracksense.db');
+  const { app, wsClients } = createTrackSenseApp(dbPath);
   const httpServer = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true });
 

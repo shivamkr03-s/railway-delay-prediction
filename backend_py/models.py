@@ -59,7 +59,17 @@ class AuditLogModel(Base):
     reason = Column(Text, nullable=False)
 
 
-def get_session_factory(database_url: str = "sqlite:///./tracksense_py.db"):
+import os
+
+
+def get_session_factory(database_url: str | None = None):
+    if database_url is None:
+        default_url = (
+            "sqlite:////tmp/tracksense_py.db"
+            if os.environ.get("VERCEL")
+            else "sqlite:///./tracksense_py.db"
+        )
+        database_url = os.environ.get("DATABASE_URL", default_url)
     engine = create_engine(database_url, future=True)
     Base.metadata.create_all(engine)
     return sessionmaker(bind=engine, autoflush=False, autocommit=False)

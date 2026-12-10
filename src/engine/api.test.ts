@@ -132,3 +132,50 @@ test('API: Vacant Slot Finder, What-If Simulator, Drag Preview, and Model Perfor
     assert.equal(modelRes.datasetSize, 2880);
   });
 });
+
+test('API: Reads BACKEND_PY_URL service binding at runtime for health & model benchmark', async () => {
+  const pyMock = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/api/health') {
+      res.end(JSON.stringify({ ok: true, service: 'tracksense-python-fastapi' }));
+      return;
+    }
+    if (req.url === '/api/model/benchmark') {
+      res.end(JSON.stringify({ gru_mae: 0.71, lightgbm_mae: 0.92 }));
+      return;
+    }
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: 'Not found' }));
+  });
+  await new Promise<void>((resolve) => pyMock.listen(0, '127.0.0.1', resolve));
+  const pyAddr = pyMock.address() as { port: number };
+  const prevUrl = process.env.BACKEND_PY_URL;
+  process.env.BACKEND_PY_URL = `http://127.0.0.1:${pyAddr.port}`;
+
+  try {
+    await withTestServer(async (base) => {
+      const healthRes = await fetch(`${base}/api/health?deep=1`).then((r) => r.json());
+      assert.equal(healthRes.pythonServiceBound, true);
+      assert.equal(healthRes.pythonHealth.service, 'tracksense-python-fastapi');
+
+      const scLogin = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'Section Controller', name: 'A. Verma' }),
+      }).then((r) => r.json());
+
+      const retrainRes = await fetch(`${base}/api/model/retrain`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${scLogin.token}` },
+      });
+      assert.equal(retrainRes.status, 200);
+      const retrainData = await retrainRes.json();
+      assert.equal(retrainData.dlMaeMinutes, 0.71);
+      assert.equal(retrainData.gbdtMaeMinutes, 0.92);
+    });
+  } finally {
+    if (prevUrl === undefined) delete process.env.BACKEND_PY_URL;
+    else process.env.BACKEND_PY_URL = prevUrl;
+    await new Promise<void>((resolve) => pyMock.close(() => resolve()));
+  }
+});

@@ -364,11 +364,15 @@ export class SqliteRailwayStore implements RailwayDataAdapter {
     return getDelayModelRun();
   }
 
-  public triggerModelRetrain(): ModelRun {
-    const run = retrainDelayModel(Date.now() % 100000);
+  public saveModelRun(run: ModelRun): void {
     this.db
       .prepare('INSERT OR REPLACE INTO model_runs (id, trained_at, data) VALUES (?, ?, ?)')
       .run(run.id, run.trainedAt, JSON.stringify(run));
+  }
+
+  public triggerModelRetrain(): ModelRun {
+    const run = retrainDelayModel(Date.now() % 100000);
+    this.saveModelRun(run);
     return run;
   }
 

@@ -144,17 +144,32 @@ export default function App() {
     loadDivisionOverview();
   }, [session, stationCode, loadStationDashboard, loadDivisionOverview]);
 
-  // Real-time WebSocket subscription
+  // Real-time WebSocket subscription (falls back to quiet polling when serverless WS is unavailable)
   useEffect(() => {
     if (!session) return;
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
     let closed = false;
+    let openedOnce = false;
+    let failedAttempts = 0;
+
+    const startPollingFallback = () => {
+      if (pollTimer || closed) return;
+      pollTimer = setInterval(() => {
+        loadStationDashboard(stationCode);
+        loadDivisionOverview();
+      }, 15000);
+    };
 
     const connect = () => {
       if (closed) return;
       ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+      ws.onopen = () => {
+        openedOnce = true;
+        failedAttempts = 0;
+      };
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data) as { type: string };
@@ -172,9 +187,15 @@ export default function App() {
         }
       };
       ws.onclose = () => {
-        if (!closed) {
-          reconnectTimer = setTimeout(connect, 2500);
+        if (closed) return;
+        if (!openedOnce) {
+          failedAttempts += 1;
+          if (failedAttempts >= 2) {
+            startPollingFallback();
+            return;
+          }
         }
+        reconnectTimer = setTimeout(connect, 2500);
       };
     };
 
@@ -182,6 +203,7 @@ export default function App() {
     return () => {
       closed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (pollTimer) clearInterval(pollTimer);
       ws?.close();
     };
   }, [session, stationCode, loadStationDashboard, loadDivisionOverview]);
