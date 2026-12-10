@@ -1,0 +1,6 @@
+{
+  "name": "TrackSense – Sonpur Division",
+  "description": "Advisory AI decision-support assistant for Indian Railways Station Masters and Section Controllers in Sonpur Division (ECR), featuring deep-learning delay prediction, conflict-free optimization, and vacant slot discovery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
